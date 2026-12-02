@@ -8,7 +8,7 @@ source.include_exts = py
 version = 1.0.0
 
 # 依赖: python3 + kivy + plyer(系统通知)
-requirements = python3,kivy,plyer
+requirements = python3,kivy==2.2.1,plyer
 p4a.branch = v2024.01.21
 
 # Android 配置
