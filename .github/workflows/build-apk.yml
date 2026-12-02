@@ -8,8 +8,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    env:
-      ANDROIDSDK: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
 
@@ -31,6 +29,11 @@ jobs:
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install "platform-tools" "platforms;android-31" "build-tools;31.0.0"
+
+      - name: Link SDK into buildozer default location
+        run: |
+          mkdir -p ~/.buildozer/android/platform
+          ln -sfn "$ANDROID_HOME" ~/.buildozer/android/platform/android-sdk
 
       - name: Install system dependencies
         run: |
