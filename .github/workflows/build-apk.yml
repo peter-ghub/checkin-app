@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    env:
+      ANDROIDSDK: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
 
@@ -16,11 +18,17 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Set up Java 17 (buildozer 必需)
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Pre-install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager --install "platform-tools" "platforms;android-31" "build-tools;31.0.0"
 
       - name: Install system dependencies
         run: |
