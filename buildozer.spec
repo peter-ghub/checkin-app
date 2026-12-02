@@ -9,7 +9,7 @@ version = 1.0.0
 
 # 依赖: python3 + kivy + plyer(系统通知)
 requirements = python3,kivy,plyer
-p4a.branch = 2024.1.21
+p4a.branch = v2024.01.21
 
 # Android 配置
 orientation = portrait
