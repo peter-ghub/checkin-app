@@ -35,7 +35,7 @@ jobs:
           SDK=/usr/local/lib/android/sdk
           mkdir -p ~/.buildozer/android/platform
           ln -sfn "$SDK" ~/.buildozer/android/platform/android-sdk
-          mkdir -p $SDK/tools/bin
+          mkdir -p $SDK/tools/bin $SDK/tools/lib
           cp -r $SDK/cmdline-tools/latest/bin/* $SDK/tools/bin/
           cp -r $SDK/cmdline-tools/latest/lib/* $SDK/tools/lib/
 
