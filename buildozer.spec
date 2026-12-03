@@ -34,3 +34,4 @@ android.app_name = 每日打卡
 [buildozer]
 log_level = 2
 warn_on_root = 1
+p4a.branch = develop
