@@ -3,3 +3,12 @@ __pycache__/
 bin/
 .buildozer/
 *.apk
+
+# 编辑器 / 虚拟环境
+.idea/
+.vscode/
+.venv/
+
+# 本地构建工具与日志
+build_tools/
+*.log

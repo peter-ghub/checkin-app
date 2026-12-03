@@ -1,48 +1,38 @@
 # -*- coding: utf-8 -*-
 """
 每日打卡 - 安卓版 (Kivy)
-========================
-功能:
-1. 日历视图展示每月打卡记录
-2. 每天打卡一次, 显示打卡时间
-3. 中午 12 点未打卡 -> 通知提醒(每 15 分钟一次, 可开关)
-4. 连续打卡 / 累计统计
-5. 数据保存在应用用户目录 checkin_data.json
+=======================
+日历查看 / 每日打卡 / 补打卡 / 连续与累计统计 / 12 点未打卡提醒。
 
-运行(桌面预览): python main.py
-打包APK:       buildozer android debug  (详见 README.md)
+桌面预览: python main.py
+打包 APK: buildozer android debug
 """
 
 import os
 import json
-import math
 import calendar
 import datetime
 import tempfile
 
 from kivy.app import App
 from kivy.core.text import LabelBase
-from kivy.core.window import Window
 from kivy.clock import Clock
-from kivy.graphics import Color, Rectangle, RoundedRectangle, Line
+from kivy.graphics import Color, RoundedRectangle, Line
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
-from kivy.uix.widget import Widget
 from kivy.utils import platform
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+
 # ---------- 中文字体探测 (Kivy 默认字体不支持中文) ----------
 def _find_cjk_font():
-    candidates = [
-        os.path.join(BASE_DIR, "assets", "fonts", "cjk.ttf"),  # 自带字体优先
-    ]
     if platform == "android":
-        candidates += [
+        candidates = [
             "/system/fonts/NotoSansCJK-Regular.ttc",
             "/system/fonts/NotoSansCJKsc-Regular.otf",
             "/system/fonts/NotoSansSC-Regular.otf",
@@ -50,18 +40,18 @@ def _find_cjk_font():
             "/system/fonts/DroidSansFallbackFull.ttf",
         ]
     elif platform == "win":
-        candidates += [
+        candidates = [
             "C:/Windows/Fonts/msyh.ttc",
             "C:/Windows/Fonts/simhei.ttf",
             "C:/Windows/Fonts/simsun.ttc",
         ]
     elif platform == "macosx":
-        candidates += [
+        candidates = [
             "/System/Library/Fonts/PingFang.ttc",
             "/System/Library/Fonts/STHeiti Light.ttc",
         ]
     else:
-        candidates += [
+        candidates = [
             "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
             "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         ]
@@ -94,6 +84,7 @@ RED = (0.937, 0.388, 0.380, 1)       # 周末
 CELL_BG = (0.976, 0.980, 0.988, 1)   # 普通日期格
 DONE_BG = PRIMARY
 GREY_BG = (0.902, 0.918, 0.941, 1)
+DISABLED_TEXT = (0.35, 0.40, 0.47, 1)
 
 
 # ---------- 绘制工具 ----------
@@ -121,11 +112,6 @@ def paint_bg(w, color, radius=dp(12), border=None, border_w=dp(1.4)):
     return w
 
 
-def set_bg_color(w, color):
-    if hasattr(w, "_bg_c"):
-        w._bg_c.rgba = color
-
-
 def mk_label(text="", size=13, bold=False, color=TEXT, **kw):
     return Label(text=text, font_name=FONT_NAME, font_size=sp(size),
                  bold=bold, color=color, **kw)
@@ -142,7 +128,7 @@ class RoundButton(Button):
         paint_bg(self, bg, radius)
 
     def set_bg(self, color):
-        set_bg_color(self, color)
+        self._bg_c.rgba = color
 
 
 # ---------- 数据存储 ----------
@@ -189,7 +175,6 @@ def _normalize_records(records):
         else:
             out[k] = {"time": str(v), "makeup": False}
     return out
-
 
 
 def save_data(data):
@@ -277,13 +262,6 @@ class InfoPopup(ModalView):
             Clock.schedule_once(lambda *_: on_confirm(), 0.25)
 
 
-class CalendarGrid(GridLayout):
-    """月历网格, 由 App 动态填充"""
-    def __init__(self, **kw):
-        kw.setdefault("cols", 7)
-        super().__init__(**kw)
-
-
 class CheckInKivyApp(App):
     title = "每日打卡"
 
@@ -332,7 +310,7 @@ class CheckInKivyApp(App):
         # --- 日历卡片(自适应剩余高度) ---
         cal_card = BoxLayout(padding=dp(6), size_hint_y=1)
         paint_bg(cal_card, CARD, dp(16))
-        self.cal = CalendarGrid(spacing=dp(3))
+        self.cal = GridLayout(cols=7, spacing=dp(3))
         cal_card.add_widget(self.cal)
         root.add_widget(cal_card)
 
@@ -340,9 +318,9 @@ class CheckInKivyApp(App):
         stats = BoxLayout(size_hint_y=None, height=dp(58), padding=(dp(8), dp(6)),
                           spacing=dp(4))
         paint_bg(stats, CARD, dp(16))
-        self.stat_streak = self._stat_block(stats, "连续打卡", "0", "天")
-        self.stat_total = self._stat_block(stats, "累计打卡", "0", "天")
-        self.stat_month = self._stat_block(stats, "本月打卡", "0", "天")
+        self.stat_streak = self._stat_block(stats, "连续打卡", "0")
+        self.stat_total = self._stat_block(stats, "累计打卡", "0")
+        self.stat_month = self._stat_block(stats, "本月打卡", "0")
         root.add_widget(stats)
 
         # --- 打卡按钮 ---
@@ -364,11 +342,11 @@ class CheckInKivyApp(App):
         # 渲染 + 状态
         self.refresh()
         Clock.schedule_once(lambda *_: self.check_reminder(), 2)
-        Clock.schedule_interval(lambda *_: self.check_reminder(), 30)
+        Clock.schedule_interval(lambda *_: self.check_reminder(), 60)
         return root
 
     @staticmethod
-    def _stat_block(parent, caption, value, unit):
+    def _stat_block(parent, caption, value):
         box = BoxLayout(orientation="vertical", spacing=dp(1))
         num = mk_label(value, 18, True, TEXT, halign="center", valign="middle")
         box.add_widget(num)
@@ -399,8 +377,8 @@ class CheckInKivyApp(App):
         self.refresh()
 
     # ---------- 界面刷新 ----------
-    def refresh(self):
-        today = datetime.date.today()
+    def refresh(self, today=None):
+        today = today or datetime.date.today()
         self.month_label.text = self._month_text()
         self.sub_label.text = f"今天 {today.month}月{today.day}日"
 
@@ -428,22 +406,23 @@ class CheckInKivyApp(App):
             g.add_widget(DayCell(day, state, weekend, date_str=date_str,
                                  on_tap=self.on_day_tap))
 
-        # 补齐整行, 保持格子等宽
+        # 补齐整行, 保持格子等宽(至少 5 行, 避免月份切换时高度跳动)
         total = first_weekday + days_in_month
-        rows = max(int(math.ceil(total / 7.0)), 5)
+        rows = max(-(-total // 7), 5)
         for _ in range(rows * 7 - total):
             g.add_widget(DayCell(None))
 
-        self._update_streak()
-        self._update_today_status()
+        self._update_streak(today)
+        self._update_today_status(today)
 
-    def _update_today_status(self):
-        date_str = datetime.date.today().strftime("%Y-%m-%d")
+    def _update_today_status(self, today=None):
+        today = today or datetime.date.today()
+        date_str = today.strftime("%Y-%m-%d")
         records = self.data.get("records", {})
         if date_str in records:
             self.btn.text = "今日已打卡 √"
             self.btn.set_bg(GREY_BG)
-            self.btn.color = (0.35, 0.40, 0.47, 1)
+            self.btn.color = DISABLED_TEXT
             self.status_label.text = f"打卡时间 {self._rec_time(records[date_str])}"
         else:
             self.btn.text = "今日打卡"
@@ -457,9 +436,9 @@ class CheckInKivyApp(App):
         t = rec.get("time", "") if isinstance(rec, dict) else str(rec)
         return t[:5] if len(t) >= 5 else t
 
-    def _update_streak(self):
+    def _update_streak(self, today=None):
         records = self.data.get("records", {})
-        streak, d = 0, datetime.date.today()
+        streak, d = 0, today or datetime.date.today()
         if d.strftime("%Y-%m-%d") not in records:
             d -= datetime.timedelta(days=1)
         while d.strftime("%Y-%m-%d") in records:
@@ -481,7 +460,27 @@ class CheckInKivyApp(App):
         else:
             self.notify_btn.text = "提醒已关闭"
             self.notify_btn.set_bg(GREY_BG)
-            self.notify_btn.color = (0.35, 0.40, 0.47, 1)
+            self.notify_btn.color = DISABLED_TEXT
+
+    # ---------- 写入记录(打卡/补打卡共用) ----------
+    def _save_or_alert(self):
+        try:
+            save_data(self.data)
+            return True
+        except OSError as e:
+            self.show_popup("保存失败", f"数据写入失败:\n{e}")
+            return False
+
+    def _record(self, date_str, makeup, title, msg):
+        """写入一条记录并刷新; msg 中的 {time} 会替换为打卡时刻"""
+        now = datetime.datetime.now()
+        self.data.setdefault("records", {})[date_str] = {
+            "time": now.strftime("%H:%M:%S"), "makeup": makeup}
+        if not self._save_or_alert():
+            return False
+        self.refresh()
+        self.show_popup(title, msg.format(time=now.strftime("%H:%M")))
+        return True
 
     # ---------- 打卡 ----------
     def do_check_in(self, *_):
@@ -489,18 +488,9 @@ class CheckInKivyApp(App):
         if date_str in self.data.get("records", {}):
             self.show_popup("今天已打卡", "今天已经打过卡啦, 明天再来~")
             return
-        now = datetime.datetime.now()
-        self.data.setdefault("records", {})[date_str] = {
-            "time": now.strftime("%H:%M:%S"), "makeup": False}
-        try:
-            save_data(self.data)
-        except OSError as e:
-            self.show_popup("保存失败", f"数据写入失败:\n{e}")
-            return
-        self._today = now.date()
+        self._today = datetime.date.today()
         self.view_year, self.view_month = self._today.year, self._today.month
-        self.refresh()
-        self.show_popup("打卡成功", f"今日 {now.strftime('%H:%M')} 打卡成功, 继续保持!")
+        self._record(date_str, False, "打卡成功", "今日 {time} 打卡成功, 继续保持!")
 
     # ---------- 补打卡(点日历上的日期) ----------
     def on_day_tap(self, date_str):
@@ -531,17 +521,8 @@ class CheckInKivyApp(App):
                         on_confirm=lambda: self._do_makeup(date_str, d))
 
     def _do_makeup(self, date_str, d):
-        now = datetime.datetime.now()
-        self.data.setdefault("records", {})[date_str] = {
-            "time": now.strftime("%H:%M:%S"), "makeup": True}
-        try:
-            save_data(self.data)
-        except OSError as e:
-            self.show_popup("保存失败", f"数据写入失败:\n{e}")
-            return
-        self.refresh()
-        self.show_popup("补打卡成功",
-                        f"{d.month}月{d.day}日 已记为补打卡, 连续天数已更新")
+        self._record(date_str, True, "补打卡成功",
+                     f"{d.month}月{d.day}日 已记为补打卡, 连续天数已更新")
 
     # ---------- 提醒开关 ----------
     def toggle_notify(self, *_):
@@ -566,7 +547,7 @@ class CheckInKivyApp(App):
             self._today = today
             self.last_remind = None
             self.view_year, self.view_month = today.year, today.month
-            self.refresh()
+            self.refresh(today)
 
         if not self.data.get("notify_enabled", True):
             return
