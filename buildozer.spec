@@ -30,8 +30,8 @@ android.permissions = POST_NOTIFICATIONS,SCHEDULE_EXACT_ALARM
 
 # 桌面显示的应用名
 android.app_name = 每日打卡
-
+p4a.branch = develop
 [buildozer]
 log_level = 2
 warn_on_root = 1
-p4a.branch = develop
+
