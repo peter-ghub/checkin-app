@@ -8,7 +8,7 @@ source.include_exts = py,png,jpg,ttf,ttc,otf
 version = 1.0.2
 
 # 依赖: python3 + kivy + plyer(系统通知)
-requirements = python3==3.12.0,hostpython3==3.12.0,kivy==2.3.1,plyer
+requirements = python3,kivy==2.3.1,plyer,charset-normalizer==3.3.2
 
 # 图标 / 启动图
 icon.filename = %(source.dir)s/icon.png
